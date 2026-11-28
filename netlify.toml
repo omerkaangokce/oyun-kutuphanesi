@@ -1,0 +1,17 @@
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+# Steam mağaza API'si (oyun türleri) için proxy: tarayıcının CORS engeline takılmamak için
+# /api/steam/... istekleri Steam'e iletilir. Tek sayfa yönlendirmesinden ÖNCE gelmeli.
+[[redirects]]
+  from = "/api/steam/*"
+  to = "https://store.steampowered.com/api/:splat"
+  status = 200
+  force = true
+
+# Tek sayfalık uygulama: diğer tüm adresleri index.html'e yönlendir
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
