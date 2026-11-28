@@ -2,7 +2,7 @@
 
 Oynamak istediğin, şu an oynadığın ve bitirdiğin oyunları **kanban panosu** üzerinde takip etmeni sağlayan bir web uygulaması. Oyunları Steam verileriyle (kapak görseli, Metacritic puanı, fiyat) keşfedebilir, kendi puanını, oynama süreni ve görüşlerini ekleyebilirsin. Tüm veriler tarayıcıda **LocalStorage** ile saklanır.
 
-**🔗 Canlı demo:** 
+**🔗 Canlı demo:** https://oyun-kutuphanemiz.netlify.app/
 
 ![Oyun Kütüphanem ekran görüntüsü](docs/ekran-goruntusu.png)
 
