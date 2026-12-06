@@ -155,6 +155,7 @@ Bu projede yapay zeka asistanı olarak **Claude** kullanıldı. Proje fikri, ger
 
 | Aşama | Benim yaptıklarım | Yapay zekanın katkısı |
 | --- | --- | --- |
+| **Planlama** | Proje için ilgi alanıma uygun oyun kütüphanesi fikrini seçtim; ekranlara ve özelliklere karar verdim. | Fikir seçenekleri sundu; ekranların (Kütüphanem, Keşfet, ekleme formu) ve veri modelinin taslağını birlikte çıkardık. |
 | **API seçimi** | Önerilen API'ler arasından ücretsiz ve anahtarsız olan CheapShark'ı tercih ettim. | CORS destekli API'leri araştırdı. |
 | **Kod geliştirme** | Gereksinimleri belirledim, üretilen kodu inceleyip tarayıcıda denedim ve değişiklik istedim. | Bileşenlerin (kanban panosu, form, keşfet paneli vb.) kodunu üretti. |
 | **Tasarım kararları** | İlk sürümü inceleyip şu değişikliklere karar verdim: tür bilgisinin kullanıcı tarafından değil Steam'den otomatik ve değiştirilemez şekilde gelmesi, ayrı bir notlar alanı, üst menü düzeninin değişmesi, kapak görselinin silinememesi, Keşfet sayfasındaki teknik ifadelerin kaldırılması, form yerleşiminin dengelenmesi, satış yapılmadığı için Keşfet kartlarında fiyat yerine tür gösterilmesi ve fiyatın oyun detay penceresine taşınması, bazı oyunlarda İngilizce gelen açıklamanın tutarlılık için kaldırılması, oyun adının elle yazılamaması ve sadece listeden seçilebilmesi. | Kararları koda döktü, stil ve yerleşim önerileri sundu. |
