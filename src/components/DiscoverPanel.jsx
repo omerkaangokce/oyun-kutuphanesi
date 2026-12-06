@@ -1,7 +1,13 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import CoverImage from './CoverImage'
+import GameDetailModal from './GameDetailModal'
 import Icon from './Icon'
-import { DISCOVER_TABS, loadDiscoverGames } from '../services/gameApi'
+import {
+  DISCOVER_TABS,
+  getCachedGenres,
+  loadDiscoverGames,
+  loadGenresFor,
+} from '../services/gameApi'
 
 function scoreTone(score) {
   if (score >= 85) return 'great'
@@ -23,6 +29,29 @@ export default function DiscoverPanel({ libraryTitles, onAdd }) {
   const [error, setError] = useState('')
   const [query, setQuery] = useState('')
   const [reloadKey, setReloadKey] = useState(0)
+  const [genreMap, setGenreMap] = useState({}) // steamAppID -> türler
+  const [selected, setSelected] = useState(null) // detay penceresinde gösterilen oyun
+
+  // Kartlardaki tür etiketleri: önbellekte olmayanları arka planda getir
+  const allItems = data?.items
+  useEffect(() => {
+    if (!allItems) return
+    const missing = allItems
+      .map((g) => g.steamAppID)
+      .filter((id) => id && getCachedGenres(id) === undefined)
+    if (missing.length === 0) return
+    const controller = new AbortController()
+    loadGenresFor(
+      missing,
+      (id, genres) => setGenreMap((m) => ({ ...m, [id]: genres })),
+      { signal: controller.signal },
+    )
+    return () => controller.abort()
+  }, [allItems])
+
+  const closeDetail = useCallback(() => setSelected(null), [])
+
+  const genresOf = (game) => genreMap[game.steamAppID] ?? getCachedGenres(game.steamAppID)
 
   const reload = () => {
     setStatus('loading')
@@ -123,8 +152,22 @@ export default function DiscoverPanel({ libraryTitles, onAdd }) {
         {status === 'ready' &&
           items.map((game) => {
             const inLibrary = libraryTitles.has(game.title.toLowerCase())
+            const genres = genresOf(game)
             return (
-              <article key={game.apiId} className="d-card">
+              <article
+                key={game.apiId}
+                className="d-card"
+                role="button"
+                tabIndex={0}
+                aria-label={`${game.title} detaylarını aç`}
+                onClick={() => setSelected(game)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault()
+                    setSelected(game)
+                  }
+                }}
+              >
                 <div className="d-card__cover">
                   <CoverImage src={game.cover} fallback={game.thumb} title={game.title} />
                   {game.metacritic && (
@@ -132,7 +175,6 @@ export default function DiscoverPanel({ libraryTitles, onAdd }) {
                       {game.metacritic}
                     </span>
                   )}
-                  {game.savings > 0 && <span className="chip chip--sale">-%{game.savings}</span>}
                 </div>
                 <div className="d-card__body">
                   <h3 className="d-card__title" title={game.title}>
@@ -143,9 +185,16 @@ export default function DiscoverPanel({ libraryTitles, onAdd }) {
                     {game.steamRating && <span>{game.steamRating}</span>}
                   </div>
                   <div className="d-card__foot">
-                    <div className="price">
-                      {game.savings > 0 && <s>${game.normalPrice.toFixed(2)}</s>}
-                      <strong>{game.price === 0 ? 'Ücretsiz' : `$${game.price.toFixed(2)}`}</strong>
+                    <div className="d-card__genres">
+                      {genres === undefined && game.steamAppID ? (
+                        <span className="genre-tag genre-tag--loading" aria-label="Tür yükleniyor" />
+                      ) : (
+                        (genres ?? []).slice(0, 2).map((g) => (
+                          <span key={g} className="genre-tag">
+                            {g}
+                          </span>
+                        ))
+                      )}
                     </div>
                     {inLibrary ? (
                       <span className="d-card__owned">
@@ -153,7 +202,13 @@ export default function DiscoverPanel({ libraryTitles, onAdd }) {
                         Kütüphanede
                       </span>
                     ) : (
-                      <button className="btn btn--sm btn--primary" onClick={() => onAdd(game)}>
+                      <button
+                        className="btn btn--sm btn--primary"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          onAdd({ ...game, genres: genres ?? [] })
+                        }}
+                      >
                         <Icon name="plus" size={15} />
                         Ekle
                       </button>
@@ -164,6 +219,18 @@ export default function DiscoverPanel({ libraryTitles, onAdd }) {
             )
           })}
       </div>
+
+      {selected && (
+        <GameDetailModal
+          game={{ ...selected, genres: genresOf(selected) }}
+          inLibrary={libraryTitles.has(selected.title.toLowerCase())}
+          onClose={closeDetail}
+          onAdd={(game) => {
+            setSelected(null)
+            onAdd(game)
+          }}
+        />
+      )}
 
       {status === 'ready' && items.length === 0 && (
         <p className="discover__empty">“{query}” ile eşleşen oyun yok.</p>

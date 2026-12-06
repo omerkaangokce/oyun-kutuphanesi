@@ -59,6 +59,13 @@ const PATHS = {
     </>
   ),
   play: <path d="M7 4v16l13-8Z" />,
+  external: (
+    <>
+      <path d="M14 4h6v6" />
+      <path d="M20 4 10 14" />
+      <path d="M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5" />
+    </>
+  ),
   note: (
     <>
       <path d="M5 3h10l4 4v14H5Z" />

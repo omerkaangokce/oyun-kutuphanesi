@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import Board from './components/Board'
 import ConfirmDialog from './components/ConfirmDialog'
 import DiscoverPanel from './components/DiscoverPanel'
@@ -10,6 +10,7 @@ import Toasts from './components/Toasts'
 import Toolbar from './components/Toolbar'
 import { STORAGE_KEY, statusById } from './constants'
 import { useLocalStorage } from './hooks/useLocalStorage'
+import { prefetchDiscover } from './services/gameApi'
 
 const SORTERS = {
   updated: (a, b) => b.updatedAt.localeCompare(a.updatedAt),
@@ -30,6 +31,11 @@ export default function App() {
     genre: 'all',
     sort: 'updated',
   })
+
+  // Keşfet listesini arka planda hazırla: sekmeye geçildiğinde beklemeden açılsın
+  useEffect(() => {
+    prefetchDiscover()
+  }, [])
 
   const notify = useCallback((message, type = 'success') => {
     const id = crypto.randomUUID()
@@ -159,6 +165,7 @@ export default function App() {
                 thumb: game.thumb,
                 steamAppID: game.steamAppID,
                 apiId: game.apiId,
+                genres: game.genres ?? [],
               })
             }
           />

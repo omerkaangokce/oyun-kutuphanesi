@@ -59,6 +59,7 @@ function mapDeal(deal) {
     normalPrice: Number(deal.normalPrice),
     savings: Math.round(Number(deal.savings) || 0),
     year: deal.releaseDate ? new Date(deal.releaseDate * 1000).getFullYear() : null,
+    dealID: deal.dealID ?? null,
   }
 }
 
@@ -81,6 +82,57 @@ function writeCache(tabId, items) {
   return entry
 }
 
+const REQUEST_TIMEOUT_MS = 20000 // CheapShark bazen yavaş cevap veriyor
+const inFlight = new Map() // aynı liste için aynı anda tek istek
+
+/** API'den listeyi çeker, LocalStorage'a kaydeder. Aynı anda gelen istekler tek isteği paylaşır. */
+function fetchDiscover(tabId) {
+  if (inFlight.has(tabId)) return inFlight.get(tabId)
+
+  const tab = DISCOVER_TABS.find((t) => t.id === tabId) ?? DISCOVER_TABS[0]
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
+
+  const request = fetch(`${API_BASE}/deals?${tab.query}`, { signal: controller.signal })
+    .then((res) => {
+      if (!res.ok) throw new Error(`Sunucu hatası (${res.status})`)
+      return res.json()
+    })
+    .then((data) => {
+      // Aynı oyun farklı fırsatlarla birden fazla gelebilir: başlığa göre tekilleştir
+      const seen = new Set()
+      const items = data.map(mapDeal).filter((g) => {
+        const key = g.title.toLowerCase()
+        if (seen.has(key)) return false
+        seen.add(key)
+        return true
+      })
+      return writeCache(tabId, items)
+    })
+    .catch((err) => {
+      if (err.name === 'AbortError') throw new Error('Sunucu zamanında yanıt vermedi.')
+      throw err
+    })
+    .finally(() => {
+      clearTimeout(timer)
+      inFlight.delete(tabId)
+    })
+
+  inFlight.set(tabId, request)
+  return request
+}
+
+/** Bileşen kapanırsa beklemeyi bırak (paylaşılan isteği iptal etmeden). */
+function withSignal(promise, signal) {
+  if (!signal) return promise
+  return new Promise((resolve, reject) => {
+    const onAbort = () => reject(new DOMException('İptal edildi', 'AbortError'))
+    if (signal.aborted) return onAbort()
+    signal.addEventListener('abort', onAbort, { once: true })
+    promise.then(resolve, reject)
+  })
+}
+
 /**
  * Keşfet listesini getirir.
  * Önce LocalStorage önbelleğine bakar; süresi dolmuşsa veya force=true ise API'den çeker
@@ -92,30 +144,21 @@ export async function loadDiscoverGames(tabId, { force = false, signal } = {}) {
     return { ...cached, fromCache: true }
   }
 
-  const tab = DISCOVER_TABS.find((t) => t.id === tabId) ?? DISCOVER_TABS[0]
-
   try {
-    const res = await fetch(`${API_BASE}/deals?${tab.query}`, { signal })
-    if (!res.ok) throw new Error(`Sunucu hatası (${res.status})`)
-    const data = await res.json()
-
-    // Aynı oyun farklı fırsatlarla birden fazla gelebilir: başlığa göre tekilleştir
-    const seen = new Set()
-    const items = data.map(mapDeal).filter((g) => {
-      const key = g.title.toLowerCase()
-      if (seen.has(key)) return false
-      seen.add(key)
-      return true
-    })
-
-    return { ...writeCache(tabId, items), fromCache: false }
+    const entry = await withSignal(fetchDiscover(tabId), signal)
+    return { ...entry, fromCache: false }
   } catch (err) {
-    // İnternet yoksa eski önbellek varsa onu göster
+    // İnternet yoksa veya sunucu yanıt vermezse, eski önbellek varsa onu göster
     if (err.name !== 'AbortError' && cached) {
       return { ...cached, fromCache: true, stale: true }
     }
     throw err
   }
+}
+
+/** Site açılınca Keşfet listelerini arka planda hazırlar. */
+export function prefetchDiscover() {
+  DISCOVER_TABS.forEach((t) => loadDiscoverGames(t.id).catch(() => {}))
 }
 
 /** Oyun adına göre arama (form içindeki otomatik tamamlama için). */
@@ -168,9 +211,84 @@ export async function fetchGenres(steamAppID, { signal } = {}) {
   )
 
   try {
-    localStorage.setItem(GENRE_CACHE_KEY, JSON.stringify({ ...cache, [steamAppID]: genres }))
+    // Aynı anda başka istekler de yazmış olabilir: önbelleğin güncel halini okuyup üstüne ekle
+    localStorage.setItem(
+      GENRE_CACHE_KEY,
+      JSON.stringify({ ...readGenreCache(), [steamAppID]: genres }),
+    )
   } catch {
     // önbelleğe yazılamazsa sorun değil
   }
   return genres
+}
+
+/** Önbellekte varsa türleri hemen döndürür (yoksa undefined). */
+export function getCachedGenres(steamAppID) {
+  return steamAppID ? readGenreCache()[steamAppID] : undefined
+}
+
+/**
+ * Birden fazla oyunun türünü, Steam'i yormamak için aynı anda en fazla 4 istekle getirir.
+ * Her sonuç geldikçe onResult(appId, genres) çağrılır.
+ */
+export async function loadGenresFor(appIds, onResult, { signal } = {}) {
+  const queue = [...new Set(appIds.filter(Boolean))]
+  const worker = async () => {
+    while (queue.length && !signal?.aborted) {
+      const id = queue.shift()
+      try {
+        onResult(id, await fetchGenres(id, { signal }))
+      } catch (err) {
+        if (err.name === 'AbortError') return
+        onResult(id, [])
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: 4 }, worker))
+}
+
+// Detay penceresinde öne çıkarılacak Steam kategorileri (öncelik sırasıyla)
+const FEATURED_CATEGORIES = [
+  'Tek Oyunculu',
+  'Çok Oyunculu',
+  'Çevrimiçi Çok Oyunculu',
+  'Eşli',
+  'Çevrimiçi Eşli',
+  'Çevrimiçi PvP',
+  'Tam kontrolcü desteği',
+  'Steam Başarımları',
+  'Steam Cloud',
+]
+const detailsCache = new Map()
+
+/** Detay penceresi için Steam'den açıklama, geliştirici, kategori ve türleri getirir. */
+export async function fetchGameDetails(steamAppID, { signal } = {}) {
+  if (!steamAppID) return null
+  if (detailsCache.has(steamAppID)) return detailsCache.get(steamAppID)
+
+  const res = await fetch(
+    `/api/steam/appdetails?appids=${steamAppID}&l=turkish&filters=basic,genres,categories,developers,release_date`,
+    { signal },
+  )
+  if (!res.ok) throw new Error(`Sunucu hatası (${res.status})`)
+  const data = (await res.json())?.[steamAppID]?.data
+  if (!data) return null
+
+  const categories = [...new Set((data.categories ?? []).map((c) => c.description))]
+  const details = {
+    description: (data.short_description ?? '').replace(/<[^>]+>/g, '').trim(),
+    developers: data.developers ?? [],
+    releaseDate: data.release_date?.date ?? null,
+    genres: (data.genres ?? []).map((g) => GENRE_ALIASES[g.description] ?? g.description),
+    features: FEATURED_CATEGORIES.filter((c) => categories.includes(c)).slice(0, 6),
+  }
+  detailsCache.set(steamAppID, details)
+  return details
+}
+
+/** Oyunun mağaza sayfası: Steam varsa Steam, yoksa CheapShark yönlendirmesi. */
+export function storeUrl(game) {
+  if (game.steamAppID) return `https://store.steampowered.com/app/${game.steamAppID}/`
+  if (game.dealID) return `https://www.cheapshark.com/redirect?dealID=${game.dealID}`
+  return null
 }
