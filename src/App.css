@@ -1259,11 +1259,8 @@ textarea {
   font-size: 13px;
 }
 
-.detail__desc {
+.detail__features {
   grid-column: 1 / -1;
-  font-size: 14.5px;
-  line-height: 1.6;
-  color: var(--text-soft);
 }
 
 .detail__price {
@@ -1338,6 +1335,52 @@ textarea {
 
 .detail__loading span:nth-child(3) {
   width: 55%;
+}
+
+.picked {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 44px;
+  padding: 0 14px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  color: var(--muted);
+}
+
+.picked__title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.field__hint {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.autocomplete__icon {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.autocomplete input {
+  padding-left: 38px;
+}
+
+.autocomplete__empty {
+  padding: 14px;
+  font-size: 13.5px;
+  color: var(--muted);
 }
 
 /* ---------- Otomatik tamamlama ---------- */

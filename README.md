@@ -1,12 +1,14 @@
 # 🎮 Oyun Kütüphanem
 
-Oynamak istediğin, şu an oynadığın ve bitirdiğin oyunları **kanban panosu** üzerinde takip etmeni sağlayan bir web uygulaması. Oyunları Steam verileriyle (kapak görseli, Metacritic puanı, fiyat) keşfedebilir, kendi puanını, oynama süreni ve görüşlerini ekleyebilirsin. Tüm veriler tarayıcıda **LocalStorage** ile saklanır.
+Oynamak istediğin, şu an oynadığın ve bitirdiğin oyunları **kanban panosu** üzerinde takip etmeni sağlayan bir web uygulaması. Oyunları Steam verileriyle (kapak görseli, tür, Metacritic puanı) keşfedebilir; kendi puanını, oynama süreni, görüşlerini ve notlarını ekleyebilirsin. Tüm veriler tarayıcıda **LocalStorage** ile saklanır.
 
 **🔗 Canlı demo:** https://oyun-kutuphanemiz.netlify.app/
 
 ![Oyun Kütüphanem ekran görüntüsü](docs/ekran-goruntusu.png)
 
 ![Keşfet sayfası](docs/kesfet.png)
+
+![Oyun detay penceresi](docs/oyun-detay.png)
 
 ---
 
@@ -15,8 +17,9 @@ Oynamak istediğin, şu an oynadığın ve bitirdiğin oyunları **kanban panosu
 | Özellik | Açıklama |
 | --- | --- |
 | **Kanban panosu** | Oyunlar *Oynanacak → Oynanıyor → Bitti* sütunlarında. Kartlar **sürükle-bırak** ile ya da ok butonlarıyla taşınabilir. |
-| **Keşfet** | CheapShark API'den Steam'deki popüler fırsatlar ve en yüksek puanlı oyunlar canlı olarak çekilir; tek tıkla kütüphaneye eklenir. |
-| **Akıllı oyun ekleme** | Oyun adını yazarken API'den otomatik tamamlama önerileri gelir, kapak görseli otomatik bulunur. |
+| **Keşfet** | Steam'deki popüler ve en yüksek puanlı oyunlar canlı olarak çekilir. Kartlarda oyunun türleri gösterilir; tek tıkla kütüphaneye eklenir. |
+| **Oyun detayları** | Keşfet'te bir oyuna tıklayınca geliştirici, çıkış tarihi, Steam değerlendirmesi, türler, öne çıkan özellikler (tek/çok oyunculu, kontrolcü desteği vb.) ve Steam'deki güncel fiyatın yer aldığı detay penceresi açılır. |
+| **Akıllı oyun ekleme** | Oyun adıyla arama yapılır ve oyun listeden seçilir; kapak görseli ve tür bilgisi Steam'den otomatik gelir. Yanlış veya uydurma kayıt olmaması için ad elle yazılamaz, Keşfet'ten eklenen ve düzenlenen oyunların adı kilitlidir. |
 | **Tam CRUD** | Oyun ekleme, listeleme, düzenleme (durum, platform, puan, süre, görüş, notlar) ve onaylı silme. |
 | **İstatistikler** | Toplam oyun, oynanan, bitirilen, toplam oynama süresi, ortalama puan ve tamamlama oranı. |
 | **Arama, filtre, sıralama** | Kütüphanede isim, görüş ve not araması, platform & oyun türü filtresi ve 4 farklı sıralama seçeneği |
@@ -71,6 +74,7 @@ src/
 │   ├── GameCard.jsx         # Tek bir oyun kartı
 │   ├── GameFormModal.jsx    # Ekleme/düzenleme formu (otomatik tamamlama, doğrulama)
 │   ├── DiscoverPanel.jsx    # API'den gelen oyun listesi
+│   ├── GameDetailModal.jsx  # Keşfet'teki oyunun detay penceresi
 │   ├── ConfirmDialog.jsx    # Silme onayı
 │   ├── Modal.jsx            # Genel pencere bileşeni
 │   ├── CoverImage.jsx       # Görsel yüklenemezse yedek görsele düşen kapak
@@ -87,7 +91,7 @@ src/
 
 1. **Uzak API'den veri alma:** *Keşfet* sekmesi açıldığında CheapShark API'den oyun listesi çekilir.
 2. **LocalStorage'a kaydetme:** Gelen liste 6 saatliğine LocalStorage'a önbelleğe alınır.
-3. **Ekranda gösterme (Read):** Oyunlar kapak, puan ve fiyat bilgisiyle kart olarak listelenir.
+3. **Ekranda gösterme (Read):** Oyunlar kapak, tür ve puan bilgisiyle kart olarak listelenir; karta tıklayınca detaylar açılır.
 4. **Kayıt oluşturma (Create):** *Ekle* butonu veya form ile oyun kütüphaneye eklenir → LocalStorage güncellenir → pano güncellenir.
 5. **Güncelleme (Update):** Kart düzenlenir veya sürüklenerek başka sütuna taşınır → LocalStorage güncellenir.
 6. **Silme (Delete):** Onay penceresinden sonra kayıt listeden ve LocalStorage'tan silinir.
@@ -100,7 +104,7 @@ src/
 - **Saf CSS**: CSS değişkenleri, Grid/Flexbox, animasyonlar (harici CSS kütüphanesi yok)
 - **LocalStorage**: verilerin tarayıcıda saklanması (`useLocalStorage` özel hook'u)
 - **[CheapShark API](https://apidocs.cheapshark.com/)**: Steam oyun verileri (ücretsiz, API anahtarı gerektirmez)
-- **[Steam Store API](https://store.steampowered.com/)**: Steam oyun türü verileri (Vite/Netlify proxy üzerinden)
+- **[Steam Store API](https://store.steampowered.com/)**: oyun türü, geliştirici ve özellik verileri (Vite/Netlify proxy üzerinden)
 - **Netlify**: canlı yayınlama
 - **Claude (Anthropic)**: yapay zeka asistanı
 
@@ -137,9 +141,13 @@ src/
 
 Kapak görselleri Steam'den alınır: `https://cdn.cloudflare.steamstatic.com/steam/apps/{steamAppID}/header.jpg`
 
-Oyun türleri Steam'den alınır:  `https://store.steampowered.com/api/appdetails?appids={steamAppID}&l=turkish&filters=genres`
+Oyun türleri Steam'den alınır: `https://store.steampowered.com/api/appdetails?appids={steamAppID}&l=turkish&filters=genres`
 
-Keşfet listesi LocalStorage'a 6 saatliğine önbelleğe alınır; bu sürede tekrar API isteği atılmaz, internet bağlantısı yoksa son kaydedilen liste gösterilir.
+Oyun detayları (geliştirici, çıkış tarihi, özellikler) Steam'den alınır: `https://store.steampowered.com/api/appdetails?appids={steamAppID}&l=turkish&filters=basic,genres,categories,developers,release_date`
+
+Steam, tarayıcıdan doğrudan isteğe izin vermediği (CORS) için Steam istekleri `/api/steam/...` adresine gönderilir; geliştirmede Vite (`vite.config.js`), yayında Netlify (`netlify.toml`) bu istekleri Steam'e iletir.
+
+Keşfet listesi LocalStorage'a 6 saatliğine, oyun türleri ise kalıcı olarak önbelleğe alınır; bu sürede tekrar API isteği atılmaz, internet bağlantısı yoksa son kaydedilen liste gösterilir. Liste site açılır açılmaz arka planda hazırlanır; sunucu 20 saniyede yanıt vermezse "Tekrar dene" seçeneği sunulur.
 
 ## 🤖 Yapay Zekanın Kullanımı
 
@@ -147,11 +155,10 @@ Bu projede yapay zeka asistanı olarak **Claude** kullanıldı. Proje fikri, ger
 
 | Aşama | Benim yaptıklarım | Yapay zekanın katkısı |
 | --- | --- | --- |
-| **Fikir ve planlama** | Proje yönergesini inceledim, önerilen fikirler arasından ilgi alanıma uygun olan oyun kütüphanesini seçtim. | Yönergeye uygun proje fikirleri önerdi, ekranlar ve veri modeli için taslak çıkardı. |
-| **API seçimi** | Önerilen API'ler arasından ücretsiz ve anahtarsız olan CheapShark'ı tercih ettim. | CORS destekli API'leri araştırdı; Steam'in CORS engeli için proxy çözümü önerdi. |
+| **API seçimi** | Önerilen API'ler arasından ücretsiz ve anahtarsız olan CheapShark'ı tercih ettim. | CORS destekli API'leri araştırdı. |
 | **Kod geliştirme** | Gereksinimleri belirledim, üretilen kodu inceleyip tarayıcıda denedim ve değişiklik istedim. | Bileşenlerin (kanban panosu, form, keşfet paneli vb.) kodunu üretti. |
-| **Tasarım kararları** | İlk sürümü inceleyip şu değişikliklere karar verdim: tür bilgisinin kullanıcı tarafından değil Steam'den otomatik ve değiştirilemez şekilde gelmesi, ayrı bir notlar alanı, üst menü düzeninin değişmesi, kapak görselinin silinememesi, Keşfet sayfasındaki teknik ifadelerin kaldırılması, form yerleşiminin dengelenmesi. | Kararları koda döktü, stil ve yerleşim önerileri sundu. |
-| **Hata ayıklama** | Hataları ve uyarıları tespit edip düzeltilmesini istedim. | Linter'ın `set-state-in-effect` uyarılarını ve otomatik tamamlamada takılı kalan yükleniyor animasyonunu düzeltti. |
+| **Tasarım kararları** | İlk sürümü inceleyip şu değişikliklere karar verdim: tür bilgisinin kullanıcı tarafından değil Steam'den otomatik ve değiştirilemez şekilde gelmesi, ayrı bir notlar alanı, üst menü düzeninin değişmesi, kapak görselinin silinememesi, Keşfet sayfasındaki teknik ifadelerin kaldırılması, form yerleşiminin dengelenmesi, satış yapılmadığı için Keşfet kartlarında fiyat yerine tür gösterilmesi ve fiyatın oyun detay penceresine taşınması, bazı oyunlarda İngilizce gelen açıklamanın tutarlılık için kaldırılması, oyun adının elle yazılamaması ve sadece listeden seçilebilmesi. | Kararları koda döktü, stil ve yerleşim önerileri sundu. |
+| **Hata ayıklama** | Hataları ve uyarıları tespit edip düzeltilmesini istedim. | Linter'ın `set-state-in-effect` uyarılarını, otomatik tamamlamada takılı kalan yükleniyor animasyonunu ve tür önbelleğindeki eş zamanlı yazma hatasını düzeltti; CheapShark'ın yavaş yanıt verdiği durumlar için arka planda yükleme ve zaman aşımı ekledi. |
 | **Test** | Ekleme, düzenleme, taşıma, silme ve sayfa yenilendikten sonra verinin korunmasını tarayıcıda test ettim. | Otomatik tarayıcı testleriyle aynı senaryoları doğruladı. |
 
 **Kullandığım istemlerden örnekler:**
@@ -161,4 +168,5 @@ Bu projede yapay zeka asistanı olarak **Claude** kullanıldı. Proje fikri, ger
 - *"Oyun adı yazılırken API'den öneri getiren bir otomatik tamamlama alanı yaz; her tuşta değil, yazmayı bırakınca istek atsın."*
 - *"Oyun türünü kullanıcı seçmesin, Steam'den otomatik gelsin ve değiştirilemesin. Görüşler alanının yanına, isteyenin not alabileceği ayrı bir notlar alanı ekle."*
 - *"Oyun ekleme formunda türün altında boşluk kalıyor, tasarımı profesyonel olacak şekilde düzenle."*
+- *"Satış yapmadığımız için Keşfet kartlarında fiyat yerine oyunun türü yazsın. Fiyatı, oyuna tıklayınca açılan bir detay penceresinde göster; düzen ve görsellik bozulmasın."*
 

@@ -276,7 +276,6 @@ export async function fetchGameDetails(steamAppID, { signal } = {}) {
 
   const categories = [...new Set((data.categories ?? []).map((c) => c.description))]
   const details = {
-    description: (data.short_description ?? '').replace(/<[^>]+>/g, '').trim(),
     developers: data.developers ?? [],
     releaseDate: data.release_date?.date ?? null,
     genres: (data.genres ?? []).map((g) => GENRE_ALIASES[g.description] ?? g.description),

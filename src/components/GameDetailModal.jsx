@@ -65,7 +65,7 @@ export default function GameDetailModal({ game, inLibrary, onAdd, onClose }) {
                 <dd>
                   {game.steamRating}
                   {game.steamPercent && (
-                    <span className="detail__muted"> · Oyuncuların %{game.steamPercent}'si olumlu</span>
+                    <span className="detail__muted"> · %{game.steamPercent} olumlu inceleme</span>
                   )}
                 </dd>
               </div>
@@ -85,19 +85,6 @@ export default function GameDetailModal({ game, inLibrary, onAdd, onClose }) {
             </div>
           )}
 
-          {details?.features?.length > 0 && (
-            <div className="detail__group">
-              <span className="field__label">Özellikler</span>
-              <div className="genre-list">
-                {details.features.map((f) => (
-                  <span key={f} className="feature-tag">
-                    {f}
-                  </span>
-                ))}
-              </div>
-            </div>
-          )}
-
           {status === 'loading' && (
             <div className="detail__loading" aria-label="Detaylar yükleniyor">
               <span />
@@ -110,7 +97,18 @@ export default function GameDetailModal({ game, inLibrary, onAdd, onClose }) {
           )}
         </div>
 
-        {details?.description && <p className="detail__desc">{details.description}</p>}
+        {details?.features?.length > 0 && (
+          <div className="detail__group detail__features">
+            <span className="field__label">Özellikler</span>
+            <div className="genre-list">
+              {details.features.map((f) => (
+                <span key={f} className="feature-tag">
+                  {f}
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
 
         <div className="detail__price">
           <div>

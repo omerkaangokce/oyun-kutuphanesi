@@ -23,6 +23,8 @@ const EMPTY_FORM = {
 
 export default function GameFormModal({ initial, existingGames, onSave, onClose }) {
   const isEdit = Boolean(initial?.id)
+  // Düzenlerken veya Keşfet'ten gelen oyunda ad değiştirilemez
+  const titleLocked = isEdit || Boolean(initial?.apiId || initial?.steamAppID)
   const [form, setForm] = useState({ ...EMPTY_FORM, ...initial })
   const [errors, setErrors] = useState({})
 
@@ -31,6 +33,7 @@ export default function GameFormModal({ initial, existingGames, onSave, onClose 
   const [results, setResults] = useState([])
   const [searching, setSearching] = useState(false)
   const [showResults, setShowResults] = useState(false)
+  const [resultsFor, setResultsFor] = useState('') // sonuçların ait olduğu arama
 
   useEffect(() => {
     const term = searchTerm.trim()
@@ -41,6 +44,7 @@ export default function GameFormModal({ initial, existingGames, onSave, onClose 
       try {
         const found = await searchGames(term, { signal: controller.signal })
         setResults(found)
+        setResultsFor(term)
         setShowResults(true)
       } catch (err) {
         if (err.name !== 'AbortError') setResults([])
@@ -55,6 +59,9 @@ export default function GameFormModal({ initial, existingGames, onSave, onClose 
       setSearching(false)
     }
   }, [searchTerm])
+
+  // Oyun listeden seçildi mi? (düzenlenen eski kayıtlar da seçilmiş sayılır)
+  const hasSelection = isEdit || Boolean(form.apiId || form.steamAppID)
 
   // 3 harften kısa aramalarda eski sonuçları gösterme
   const visibleResults = searchTerm.trim().length >= 3 ? results : []
@@ -78,6 +85,15 @@ export default function GameFormModal({ initial, existingGames, onSave, onClose 
       })
     return () => controller.abort()
   }, [needsGenres, form.steamAppID])
+
+  const noResults =
+    !searching && searchTerm.trim().length >= 3 && resultsFor === searchTerm.trim() && results.length === 0
+
+  const clearSelection = () => {
+    update({ title: '', apiId: null, steamAppID: null, cover: null, thumb: null, genres: [] })
+    setGenreStatus('idle')
+    setSearchTerm('')
+  }
 
   const update = (patch) => {
     setForm((f) => ({ ...f, ...patch }))
@@ -105,8 +121,7 @@ export default function GameFormModal({ initial, existingGames, onSave, onClose 
   const validate = () => {
     const next = {}
     const title = form.title.trim()
-    if (!title) next.title = 'Oyun adı zorunlu.'
-    else if (title.length > 80) next.title = 'Oyun adı en fazla 80 karakter olabilir.'
+    if (!hasSelection || !title) next.title = 'Listeden bir oyun seçmelisin.'
     else if (
       existingGames.some(
         (g) => g.id !== form.id && g.title.toLowerCase() === title.toLowerCase(),
@@ -197,45 +212,66 @@ export default function GameFormModal({ initial, existingGames, onSave, onClose 
 
           <div className="form__fields">
             <div className={`field ${errors.title ? 'has-error' : ''}`}>
-              <label htmlFor="title">Oyun adı *</label>
-              <div className="autocomplete">
-                <input
-                  id="title"
-                  autoComplete="off"
-                  placeholder="Örn. Elden Ring (yazınca öneriler gelir)"
-                  value={form.title}
-                  onChange={(e) => {
-                    // Yeni oyun eklerken ad elle değiştirilirse, seçilen Steam oyunuyla bağı kopar
-                    const unlink =
-                      !isEdit && form.apiId
-                        ? { apiId: null, steamAppID: null, cover: null, thumb: null, genres: [] }
-                        : {}
-                    update({ title: e.target.value, ...unlink })
-                    setSearchTerm(e.target.value)
-                  }}
-                  onFocus={() => visibleResults.length > 0 && setShowResults(true)}
-                  onBlur={() => setShowResults(false)}
-                  autoFocus={!isEdit}
-                />
-                {searching && <span className="autocomplete__spinner" aria-label="Aranıyor" />}
-                {showResults && visibleResults.length > 0 && (
-                  <ul className="autocomplete__list">
-                    {visibleResults.map((r) => (
-                      <li key={r.apiId}>
-                        <button
-                          type="button"
-                          onMouseDown={(e) => e.preventDefault()}
-                          onClick={() => pickResult(r)}
-                        >
-                          <img src={r.thumb} alt="" loading="lazy" />
-                          <span>{r.title}</span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-              {errors.title && <p className="field__error">{errors.title}</p>}
+              <label htmlFor="title">Oyun *</label>
+              {hasSelection ? (
+                <div className="picked">
+                  <Icon name={titleLocked ? 'lock' : 'check'} size={16} />
+                  <span className="picked__title" title={form.title}>
+                    {form.title}
+                  </span>
+                  {!titleLocked && (
+                    <button type="button" className="link-btn" onClick={clearSelection}>
+                      Değiştir
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <div className="autocomplete">
+                  <Icon name="search" className="autocomplete__icon" />
+                  <input
+                    id="title"
+                    autoComplete="off"
+                    placeholder="Oyun ara… (en az 3 harf, örn. Elden Ring)"
+                    value={searchTerm}
+                    onChange={(e) => {
+                      setSearchTerm(e.target.value)
+                      setErrors((er) => ({ ...er, title: undefined }))
+                    }}
+                    onFocus={() => setShowResults(true)}
+                    onBlur={() => setShowResults(false)}
+                    autoFocus
+                  />
+                  {searching && <span className="autocomplete__spinner" aria-label="Aranıyor" />}
+                  {showResults && visibleResults.length > 0 && (
+                    <ul className="autocomplete__list">
+                      {visibleResults.map((r) => (
+                        <li key={r.apiId}>
+                          <button
+                            type="button"
+                            onMouseDown={(e) => e.preventDefault()}
+                            onClick={() => pickResult(r)}
+                          >
+                            <img src={r.thumb} alt="" loading="lazy" />
+                            <span>{r.title}</span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {showResults && noResults && (
+                    <div className="autocomplete__list autocomplete__empty">
+                      “{searchTerm.trim()}” ile eşleşen oyun bulunamadı.
+                    </div>
+                  )}
+                </div>
+              )}
+              {errors.title ? (
+                <p className="field__error">{errors.title}</p>
+              ) : (
+                !hasSelection && (
+                  <p className="field__hint">Oyunu listeden seçmelisin; kapak ve tür bilgisi otomatik gelir.</p>
+                )
+              )}
             </div>
 
             <div className="form__row">

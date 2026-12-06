@@ -8,8 +8,8 @@ export default function EmptyLibrary({ onAdd, onDiscover }) {
       </div>
       <h2>Kütüphanen henüz boş</h2>
       <p>
-        Keşfet sekmesinden popüler oyunları tek tıkla ekleyebilir ya da kendi oyununu elle
-        girebilirsin. Eklediğin her şey tarayıcında saklanır.
+        Keşfet sekmesinden popüler oyunları tek tıkla ekleyebilir ya da oyun adıyla arayıp
+        kütüphanene ekleyebilirsin. Eklediğin her şey tarayıcında saklanır.
       </p>
       <div className="empty__actions">
         <button className="btn btn--primary" onClick={onDiscover}>
@@ -17,8 +17,8 @@ export default function EmptyLibrary({ onAdd, onDiscover }) {
           Oyun keşfet
         </button>
         <button className="btn btn--ghost" onClick={onAdd}>
-          <Icon name="plus" />
-          Elle ekle
+          <Icon name="search" />
+          Oyun ara
         </button>
       </div>
     </div>
